@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MicroPOS - نظام نقاط بيع متكامل</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Cairo', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f0f2f5;
+      color: #333;
+      direction: rtl;
+      text-align: right;
+    }
+    header {
+      background: linear-gradient(90deg, #0066cc, #004c99);
+      color: #fff;
+      padding: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header nav a {
+      margin: 0 8px;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    header nav a:hover { text-decoration: underline; }
+    .container { padding: 20px; }
+    .hidden { display:none; }
+    .card {
+      background: #fff;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    input, select, button {
+      padding: 8px;
+      margin: 5px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #0066cc;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: #004c99; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    table, th, td {
+      border: 1px solid #ddd;
+    }
+    th, td {
+      padding: 8px;
+      text-align: center;
+    }
+    th { background: #f5f5f5; }
+    .error { color: red; font-size: 13px; }
+    .login-body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: linear-gradient(120deg, #89f7fe, #66a6ff);
+    }
+    .login-container {
+      width: 90%;
+      max-width: 350px;
+      background: #fff;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- صفحة تسجيل الدخول -->
+  <div class="login-body" id="loginPage">
+    <div class="login-container">
+      <h2>🔐 تسجيل الدخول</h2>
+      <form id="loginForm">
+        <input type="text" id="username" placeholder="👤 اسم المستخدم" required><br>
+        <input type="password" id="password" placeholder="🔑 كلمة المرور" required><br>
+        <button type="submit">دخول</button>
+      </form>
+      <p id="error-msg" class="error"></p>
+    </div>
+  </div>
+
+  <!-- لوحة التحكم -->
+  <div id="dashboardPage" class="hidden">
+    <header>
+      <h1>💼 MicroPOS</h1>
+      <nav>
+        <a href="#" onclick="showPage('suppliers')">الموردين</a>
+        <a href="#" onclick="showPage('customers')">العملاء</a>
+        <a href="#" onclick="showPage('purchases')">المشتريات</a>
+        <a href="#" onclick="showPage('sales')">المبيعات</a>
+        <a href="#" onclick="showPage('stock')">المخازن</a>
+        <a href="#" onclick="showPage('payments')">الدفعات</a>
+        <a href="#" onclick="showPage('expenses')">المصاريف</a>
+        <a href="#" onclick="showPage('reports')">التقارير</a>
+        <a href="#" onclick="showPage('settings')">الإعدادات</a>
+      </nav>
+    </header>
+    <div class="container" id="mainContent">
+      <h2>مرحباً 👋</h2>
+      <p>اختر من القائمة أعلاه للانتقال إلى الوحدة المطلوبة.</p>
+    </div>
+  </div>
+
+<script>
+// تسجيل الدخول
+document.getElementById("loginForm").addEventListener("submit", function(event) {
+  event.preventDefault();
+  const user = document.getElementById('username').value.trim();
+  const pass = document.getElementById('password').value.trim();
+  if(user === "admin" && pass === "admin123") {
+    document.getElementById("loginPage").style.display = "none";
+    document.getElementById("dashboardPage").classList.remove("hidden");
+  } else {
+    document.getElementById('error-msg').innerText = "⚠️ اسم المستخدم أو كلمة المرور غير صحيحة";
+  }
+});
+
+// قاعدة بيانات محلية
+const DB = {
+  suppliers: JSON.parse(localStorage.getItem('suppliers')||'[]'),
+  customers: JSON.parse(localStorage.getItem('customers')||'[]'),
+  purchases: JSON.parse(localStorage.getItem('purchases')||'[]'),
+  sales: JSON.parse(localStorage.getItem('sales')||'[]'),
+  stock: JSON.parse(localStorage.getItem('stock')||'[]'),
+  payments: JSON.parse(localStorage.getItem('payments')||'[]'),
+  expenses: JSON.parse(localStorage.getItem('expenses')||'[]'),
+  settings: JSON.parse(localStorage.getItem('settings')||'{"currency":"شيكل","tax":0,"company":"شركتي"}')
+};
+function saveDB(){ for (let k in DB) localStorage.setItem(k, JSON.stringify(DB[k])); }
+
+// عرض الصفحات
+function showPage(page) {
+  let html = "";
+  if(page==="suppliers"){
+    html = `<div class="card"><h2>إدارة الموردين</h2>
+    <input id="supName" placeholder="اسم المورد">
+    <button onclick="addSupplier()">➕ إضافة</button>
+    <table><tr><th>الاسم</th><th>إجراء</th></tr>
+    ${DB.suppliers.map((s,i)=>`<tr><td>${s.name}</td><td><button onclick='delSupplier(${i})'>🗑 حذف</button></td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="customers"){
+    html = `<div class="card"><h2>إدارة العملاء</h2>
+    <input id="custName" placeholder="اسم العميل">
+    <button onclick="addCustomer()">➕ إضافة</button>
+    <table><tr><th>الاسم</th><th>إجراء</th></tr>
+    ${DB.customers.map((c,i)=>`<tr><td>${c.name}</td><td><button onclick='delCustomer(${i})'>🗑 حذف</button></td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="purchases"){
+    html = `<div class="card"><h2>إدارة المشتريات</h2>
+    <input id="purProd" placeholder="المنتج">
+    <input id="purQty" type="number" placeholder="الكمية">
+    <input id="purPrice" type="number" placeholder="السعر">
+    <button onclick="addPurchase()">➕ إضافة فاتورة</button>
+    <table><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr>
+    ${DB.purchases.map((p)=>`<tr><td>${p.prod}</td><td>${p.qty}</td><td>${p.price}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="sales"){
+    html = `<div class="card"><h2>إدارة المبيعات</h2>
+    <input id="salProd" placeholder="المنتج">
+    <input id="salQty" type="number" placeholder="الكمية">
+    <input id="salPrice" type="number" placeholder="السعر">
+    <button onclick="addSale()">➕ إضافة فاتورة</button>
+    <table><tr><th>المنتج</th><th>الكمية</th><th>السعر</th></tr>
+    ${DB.sales.map((s)=>`<tr><td>${s.prod}</td><td>${s.qty}</td><td>${s.price}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="stock"){
+    html = `<div class="card"><h2>المخزون</h2>
+    <table><tr><th>المنتج</th><th>الكمية</th></tr>
+    ${DB.stock.map((p)=>`<tr><td>${p.name}</td><td>${p.qty}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="payments"){
+    html = `<div class="card"><h2>الدفعات</h2>
+    <input id="payName" placeholder="العميل/المورد">
+    <input id="payAmount" type="number" placeholder="المبلغ">
+    <button onclick="addPayment()">➕ تسجيل</button>
+    <table><tr><th>الاسم</th><th>المبلغ</th></tr>
+    ${DB.payments.map((p)=>`<tr><td>${p.name}</td><td>${p.amount}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="expenses"){
+    html = `<div class="card"><h2>المصاريف</h2>
+    <input id="expName" placeholder="اسم المصروف">
+    <input id="expAmount" type="number" placeholder="المبلغ">
+    <button onclick="addExpense()">➕ إضافة</button>
+    <table><tr><th>المصروف</th><th>المبلغ</th></tr>
+    ${DB.expenses.map((e)=>`<tr><td>${e.name}</td><td>${e.amount}</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(page==="reports"){
+    let totalSales = DB.sales.reduce((s,a)=>s+(a.price*a.qty),0);
+    let totalPurchases = DB.purchases.reduce((s,a)=>s+(a.price*a.qty),0);
+    let totalExp = DB.expenses.reduce((s,a)=>s+a.amount,0);
+    let profit = totalSales-totalPurchases-totalExp;
+    html = `<div class="card"><h2>📊 التقارير</h2>
+    <p>إجمالي المبيعات: ${totalSales} ${DB.settings.currency}</p>
+    <p>إجمالي المشتريات: ${totalPurchases} ${DB.settings.currency}</p>
+    <p>إجمالي المصاريف: ${totalExp} ${DB.settings.currency}</p>
+    <h3>💰 الأرباح: ${profit} ${DB.settings.currency}</h3></div>`;
+  }
+  if(page==="settings"){
+    html = `<div class="card"><h2>الإعدادات</h2>
+    <label>العملة:</label><input id="setCurrency" value="${DB.settings.currency}"><br>
+    <label>الضريبة (%):</label><input id="setTax" value="${DB.settings.tax}"><br>
+    <label>اسم الشركة:</label><input id="setCompany" value="${DB.settings.company}"><br>
+    <button onclick="saveSettings()">💾 حفظ</button>
+    </div>`;
+  }
+  document.getElementById("mainContent").innerHTML = html;
+}
+
+// وظائف CRUD
+function addSupplier(){let v=document.getElementById("supName").value;if(v){DB.suppliers.push({name:v});saveDB();showPage('suppliers');}}
+function delSupplier(i){DB.suppliers.splice(i,1);saveDB();showPage('suppliers');}
+function addCustomer(){let v=document.getElementById("custName").value;if(v){DB.customers.push({name:v});saveDB();showPage('customers');}}
+function delCustomer(i){DB.customers.splice(i,1);saveDB();showPage('customers');}
+function addPurchase(){let n=document.getElementById("purProd").value;let q=parseInt(document.getElementById("purQty").value)||0;let p=parseFloat(document.getElementById("purPrice").value)||0;
+ if(n && q>0){DB.purchases.push({prod:n,qty:q,price:p}); let item=DB.stock.find(s=>s.name===n); if(item){item.qty+=q;} else {DB.stock.push({name:n,qty:q});} saveDB();showPage('purchases');}}
+function addSale(){let n=document.getElementById("salProd").value;let q=parseInt(document.getElementById("salQty").value)||0;let p=parseFloat(document.getElementById("salPrice").value)||0;
+ if(n && q>0){DB.sales.push({prod:n,qty:q,price:p}); let item=DB.stock.find(s=>s.name===n); if(item){item.qty-=q;if(item.qty<0)item.qty=0;} saveDB();showPage('sales');}}
+function addPayment(){let n=document.getElementById("payName").value;let a=parseFloat(document.getElementById("payAmount").value)||0;
+ if(n && a>0){DB.payments.push({name:n,amount:a});saveDB();showPage('payments');}}
+function addExpense(){let n=document.getElementById("expName").value;let a=parseFloat(document.getElementById("expAmount").value)||0;
+ if(n && a>0){DB.expenses.push({name:n,amount:a});saveDB();showPage('expenses');}}
+function saveSettings(){DB.settings.currency=document.getElementById("setCurrency").value;DB.settings.tax=parseFloat(document.getElementById("setTax").value)||0;DB.settings.company=document.getElementById("setCompany").value;saveDB();alert("تم الحفظ");}
+</script>
+
+</body>
+</html>
